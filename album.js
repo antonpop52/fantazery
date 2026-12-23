@@ -45,7 +45,7 @@
    const needVideo=html.includes('<video');
    const streaming=needVideo && await Promise.race([startWorker(),new Promise(resolve=>setTimeout(()=>resolve(false),2100))]);
    const ticket=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-   const types={webp:'image/webp',woff2:'font/woff2',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+   const types={pdf:'application/pdf',webp:'image/webp',woff2:'font/woff2',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
    let pointer=4+length;
    for(const [marker,ext,size] of bundle.assets){
      const blob=new Blob([new Uint8Array(decoded,pointer,size)],{type:types[ext]});
