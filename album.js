@@ -65,7 +65,7 @@
      }
      return URL.createObjectURL(new Blob(parts,{type}));
    }
-   let loading, filmBlob;
+   const downloads=new WeakMap();
    const media={
      async openSheet(image,thumb,path,link){
        image.dataset.doc=path;
@@ -85,21 +85,28 @@
        }
      },
      cancel(v){
-       loading?.abort();
+       const pending=downloads.get(v);
+       pending?.loading.abort();
        v.parentElement.querySelector('.album-progress')?.remove();
-       if(filmBlob)URL.revokeObjectURL(filmBlob);
-       filmBlob=null;
+       if(pending?.url)URL.revokeObjectURL(pending.url);
+       downloads.delete(v);
      },
      setFilm(v,path){
        this.cancel(v);
        v.dataset.file=path;
        if(streaming)v.src=filmUrl(lookup[path]);
+       else {
+         v.pause();
+         v.removeAttribute('src');
+         v.load();
+       }
      },
      async play(v){
        if(!v.hasAttribute('src')){
          const path=v.dataset.file;
          this.cancel(v);
-         loading=new AbortController();
+         const pending={loading:new AbortController()};
+         downloads.set(v,pending);
          const status=document.createElement('span');
          status.className='album-progress';
          status.style.cssText='position:absolute;inset:43% auto auto 50%;transform:translateX(-50%);background:#201616;color:white;padding:.5em 1em;white-space:nowrap;z-index:3';
@@ -107,8 +114,13 @@
          status.textContent='Загрузка видео…';
          v.after(status);
          try{
-           filmBlob=await fetchBlob(path,'video/mp4',loading.signal,p=>status.textContent='Загрузка видео '+p+'%');
-           v.src=filmBlob;
+           pending.url=await fetchBlob(path,'video/mp4',pending.loading.signal,p=>status.textContent='Загрузка видео '+p+'%');
+           if(downloads.get(v)!==pending){URL.revokeObjectURL(pending.url);return}
+           v.src=pending.url;
+           if(!v.closest('dialog') && document.querySelector('dialog[open]')){
+             status.remove();
+             return;
+           }
          }catch(e){
            if(e.name!=='AbortError'){
              status.textContent='Повторить загрузку';
